@@ -323,6 +323,25 @@ gbinder_rpc_protocol_aidl3_read_rpc_header(
     return *iface;
 }
 
+/*
+ * /dev/vndbinder requires BINDER_VND_HEADER instead of BINDER_SYS_HEADER.
+ * vndservicemanager uses this header to determine the caller's stability
+ * (system vs. vendor/VINTF) and filters listServices()/getService() results
+ * accordingly - sending SYS_HEADER on /dev/vndbinder makes vendor-stability
+ * (VINTF) services invisible, even though they're genuinely registered.
+ */
+static
+void
+gbinder_rpc_protocol_aidl3_vnd_write_rpc_header(
+    GBinderWriter* writer,
+    const char* iface)
+{
+    gbinder_writer_append_int32(writer, BINDER_RPC_FLAGS);
+    gbinder_writer_append_int32(writer, UNSET_WORK_SOURCE);
+    gbinder_writer_append_int32(writer, BINDER_VND_HEADER);
+    gbinder_writer_append_string16(writer, iface);
+}
+
 static
 void
 gbinder_rpc_protocol_aidl3_finish_flatten_binder(
@@ -349,6 +368,20 @@ static const GBinderRpcProtocol gbinder_rpc_protocol_aidl3 = {
     .ping_tx = GBINDER_PING_TRANSACTION,
     .write_ping = gbinder_rpc_protocol_aidl_write_ping, /* no payload */
     .write_rpc_header = gbinder_rpc_protocol_aidl3_write_rpc_header,
+    .read_rpc_header = gbinder_rpc_protocol_aidl3_read_rpc_header,
+    .flat_binder_object_extra = 4,
+    .finish_flatten_binder = gbinder_rpc_protocol_aidl3_finish_flatten_binder,
+    .finish_unflatten_binder =
+        gbinder_rpc_protocol_aidl3_finish_unflatten_binder,
+    .write_fmq_descriptor = gbinder_rpc_protocol_aidl_write_fmq_descriptor,
+};
+
+/* Same as aidl3, but for /dev/vndbinder (BINDER_VND_HEADER, not SYS) */
+static const GBinderRpcProtocol gbinder_rpc_protocol_aidl3_vnd = {
+    .name = "aidl3-vnd",
+    .ping_tx = GBINDER_PING_TRANSACTION,
+    .write_ping = gbinder_rpc_protocol_aidl_write_ping, /* no payload */
+    .write_rpc_header = gbinder_rpc_protocol_aidl3_vnd_write_rpc_header,
     .read_rpc_header = gbinder_rpc_protocol_aidl3_read_rpc_header,
     .flat_binder_object_extra = 4,
     .finish_flatten_binder = gbinder_rpc_protocol_aidl3_finish_flatten_binder,
@@ -402,6 +435,20 @@ static const GBinderRpcProtocol gbinder_rpc_protocol_aidl4 = {
     .ping_tx = GBINDER_PING_TRANSACTION,
     .write_ping = gbinder_rpc_protocol_aidl_write_ping, /* no payload */
     .write_rpc_header = gbinder_rpc_protocol_aidl3_write_rpc_header,
+    .read_rpc_header = gbinder_rpc_protocol_aidl3_read_rpc_header,
+    .flat_binder_object_extra = 4,
+    .finish_flatten_binder = gbinder_rpc_protocol_aidl4_finish_flatten_binder,
+    .finish_unflatten_binder =
+        gbinder_rpc_protocol_aidl4_finish_unflatten_binder,
+    .write_fmq_descriptor = gbinder_rpc_protocol_aidl_write_fmq_descriptor,
+};
+
+/* Same as aidl4, but for /dev/vndbinder (BINDER_VND_HEADER, not SYS) */
+static const GBinderRpcProtocol gbinder_rpc_protocol_aidl4_vnd = {
+    .name = "aidl4-vnd",
+    .ping_tx = GBINDER_PING_TRANSACTION,
+    .write_ping = gbinder_rpc_protocol_aidl_write_ping, /* no payload */
+    .write_rpc_header = gbinder_rpc_protocol_aidl3_vnd_write_rpc_header,
     .read_rpc_header = gbinder_rpc_protocol_aidl3_read_rpc_header,
     .flat_binder_object_extra = 4,
     .finish_flatten_binder = gbinder_rpc_protocol_aidl4_finish_flatten_binder,
@@ -508,7 +555,9 @@ static const GBinderRpcProtocol* gbinder_rpc_protocol_list[] = {
     &gbinder_rpc_protocol_aidl,
     &gbinder_rpc_protocol_aidl2,
     &gbinder_rpc_protocol_aidl3,
+    &gbinder_rpc_protocol_aidl3_vnd,
     &gbinder_rpc_protocol_aidl4,
+    &gbinder_rpc_protocol_aidl4_vnd,
     &gbinder_rpc_protocol_hidl
 };
 
